@@ -1,0 +1,22 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../KitchenLight"
+		},
+		{
+			"path": "../Radar_Kitchen"
+		},
+		{
+			"name": "Table_Radar",
+			"path": "../Table_Radar"
+		},
+		{
+			"name": "WifiScan",
+			"path": "../../../../../Documents/PlatformIO/Projects/WifiScan"
+		}
+	],
+	"settings": {}
+}

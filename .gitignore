@@ -1,0 +1,12 @@
+# PlatformIO build output
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# IDE / tooling
+.vscode/
+.claude/
+
+# OS / OneDrive-Syncthing junk
+*.sync-conflict-*
+*.old
