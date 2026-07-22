@@ -1,5 +1,6 @@
 # CO2 Desk Lamp + Air Monitor
-
+<img width="1536" height="2048" alt="IMG_3062" src="removed-image" />
+(The lamp is out of frame and the screen in pic is later replaced)
 An ESP32 desk lamp built into a wooden base: a **WS2812B NeoPixel strip** for
 light, a **Sensirion SCD41** CO2 sensor and a **Bosch BME280** for
 temperature/humidity, and a small **OLED** showing live readings and a rolling
