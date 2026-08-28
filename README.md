@@ -1,3 +1,5 @@
+**English** · [繁體中文](README.zh-TW.md)
+
 # CO2 Desk Lamp + Air Monitor
 <img width="1536" height="2048" alt="IMG_3062" src="removed-image" />
 (The lamp is out of frame and the screen in pic is later replaced)
