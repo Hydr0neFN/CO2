@@ -22,14 +22,14 @@
 檯燈把感測器讀數送給集線器，集線器轉發到 HomeKit，再把開關燈指令和時間送回檯燈。
 
 ```
-   廚房雷達集線器                      CO2 檯燈（本儲存庫）
+   Kitchen radar hub                  CO2 lamp (this repo)
   +-----------------------+          +------------------------+
-  |  資料轉發到 HomeKit   |  ESP-NOW | SCD41  -> CO2          |
-  |  送出時間與開關指令   | 頻道 6   | BME280 -> 溫度 / 濕度  |
-  |                       | -------> | OLED -> 讀數、5 小時   |
-  +-----------------------+ <------- |        CO2 圖表        |
-                           CO2Packet | 2 顆按鈕、152 LEDs 的  |
-                           每 3 秒    | NeoPixel 燈條          |
+  |  relays data to       |  ESP-NOW | SCD41  -> CO2          |
+  |  HomeKit              | channel 6| BME280 -> temp / hum   |
+  |  sends time + on/off  | -------> | OLED -> readings, 5 h  |
+  +-----------------------+ <------- |        CO2 graph       |
+                           CO2Packet | 2 buttons, NeoPixel    |
+                           every 3 s | strip with 152 LEDs    |
                                      +------------------------+
 ```
 
