@@ -1,0 +1,23 @@
+{
+  "strip_current": {
+    "source": "Calculated from src/main.cpp (applyNeoPixelStage, colorTempToRGB): 152 LEDs, warm white 370 mireds, 20 mA per channel, 5000 mA limit. Not measured. 2026-12-22.",
+    "limit_ma": 5000,
+    "stages": [
+      {
+        "label": "Stage 1 (\"100 %\")",
+        "asked_ma": 6056,
+        "sent_ma": 4983
+      },
+      {
+        "label": "Stage 2 (\"50 %\")",
+        "asked_ma": 3016,
+        "sent_ma": 3016
+      },
+      {
+        "label": "Stage 3 (\"15 %\")",
+        "asked_ma": 894,
+        "sent_ma": 894
+      }
+    ]
+  }
+}

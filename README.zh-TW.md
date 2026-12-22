@@ -1,106 +1,84 @@
 [English](README.md) · **繁體中文**
 
-# CO2 檯燈 + 空氣監測儀
+# CO2 Desk Lamp + Air Monitor
 
-一台做在木製底座裡的 ESP32 檯燈。內建 CO2 感測器、溫濕度感測器，還有一塊小 OLED 顯示即時空氣數據；跟廚房的雷達集線器之間用 ESP-NOW 通訊。
+一盞做在木頭底座裡的桌燈，順便顯示房間裡的 CO2 濃度。燈條是 152 顆暖白 NeoPixel，感測器是 SCD41（CO2）和 BME280，小 OLED 上保留最近五小時的 CO2 曲線。它完全不連 Wi-Fi，讀值透過 ESP-NOW 交給[廚房的雷達板](https://github.com/Hydr0neFN/Kitchen)，再由雷達板送進 Apple Home。
 
-<img width="1536" height="2048" alt="IMG_3062" src="removed-image" />
-（燈具不在畫面中，照片裡的螢幕後來換掉了）
+<img src="docs/img/lamp-electronics.jpg" width="360" alt="放在桌上的桌燈電路：黃色底板上的 ESP32 開發板和兩顆按鈕，用排線接到一片小螢幕">
 
-## 重點一覽
+*桌上的電路，燈本體不在畫面裡。照片中的彩色螢幕後來換掉了，韌體驅動的是 128×64 OLED。*
 
-| | |
+## 螢幕上有什麼
+
+| 位置 | 內容 |
 |---|---|
-| 解決什麼問題 | 一盞檯燈，順便顯示房間的 CO2 濃度 |
-| 做了什麼 | **WS2812B NeoPixel 燈條**燈具、**Sensirion SCD41** CO2 感測器、**Bosch BME280** 溫濕度感測器，加上一塊小型 **OLED**，顯示即時讀數與滾動式 5 小時 CO2 圖表 |
-| 結果 | 4 段亮度、**152 LEDs**，軟體把總電流限制在 **5000 mA** 以內；CO2 歷史 **128 筆取樣**（~141 s/取樣 ≈ 5 小時） |
-| 技術組合 | ESP32 DoIT DevKit v1 (CPU @ 80 MHz)、Arduino + PlatformIO、ESP-NOW |
-| 狀態 | 運作正常；儲存庫已封存。可用兩顆按鈕本地控制。 |
+| 上方大字 | 時間。雷達板還沒傳來之前顯示 `--:--` |
+| 中間左側 | CO2 濃度（ppm）加一個英文單字的評語，下一行是溫度、濕度 |
+| 中間右側 | 與雷達板的連線：`NOW OK`、`NOW ...`（還沒收到過回音）、`NOW DEAD`（超過 3 分鐘沒消息）、`NOW ERR`（ESP-NOW 沒啟動） |
+| 下方 | CO2 歷史：128 個點，每 140.6 秒一點，共 5 小時，縱軸依畫面內的資料自動縮放 |
 
-## 運作方式
+桌燈和手機用同一組分級，叫法不同：
 
-檯燈把感測器讀數送給集線器，集線器轉發到 HomeKit，再把開關燈指令和時間送回檯燈。
+| CO2 (ppm) | OLED | Apple Home |
+|---|---|---|
+| 600 以下 | Fresh | 極佳 (Excellent) |
+| 600 到 999 | Good | 良好 (Good) |
+| 1000 到 1499 | Fair | 尚可 (Fair) |
+| 1500 到 1999 | Poor | 不佳 (Inferior) |
+| 2000 以上 | BAD! | 很差 (Poor) |
 
+所以桌上寫「Poor」的時候，手機上是「Inferior」那一級。
+
+## 全亮其實沒有全亮
+
+按鈕 2 依序切換：關、100 %、50 %、15 %，色溫固定在暖白（370 mireds，約 2700 K）。韌體點燈前會先估電流，超過 5000 mA 就整體調暗。只有 100 % 這一段會超標，實際輸出約 83 %，因此「50 %」大約是最亮段的 60 %。
+
+<img src="docs/img/strip-current.png" width="640" alt="估算的燈條電流：第 1 段要求 6056 mA、被壓到 4983 mA，第 2 段 3016 mA，第 3 段 894 mA">
+
+*圖中數字是照韌體的公式算的（每通道 20 mA），沒有實測。*
+
+從手機開燈時，會回到上一次使用的亮度段。
+
+## 和雷達板怎麼溝通
+
+```mermaid
+sequenceDiagram
+    participant L as 桌燈 (ESP32)
+    participant R as 廚房雷達 (D1 Mini)
+    participant H as Apple Home
+    L->>R: CO2、溫濕度、燈的開關狀態（每 3 秒）
+    R->>L: 時間（最多每分鐘一次）
+    R->>H: 感測數值（最快每 30 秒）
+    H->>R: 「CO2 Light」開關
+    R->>L: 開燈／關燈
 ```
-   Kitchen radar hub                  CO2 lamp (this repo)
-  +-----------------------+          +------------------------+
-  |  relays data to       |  ESP-NOW | SCD41  -> CO2          |
-  |  HomeKit              | channel 6| BME280 -> temp / hum   |
-  |  sends time + on/off  | -------> | OLED -> readings, 5 h  |
-  +-----------------------+ <------- |        CO2 graph       |
-                           CO2Packet | 2 buttons, NeoPixel    |
-                           every 3 s | strip with 152 LEDs    |
-                                     +------------------------+
-```
 
-## 硬體
+桌燈用廣播位址傳送，廣播收不到真正的 ACK，所以螢幕上的連線狀態看的是「有沒有東西傳回來」，不看送出成功與否。
 
-| 項目 | 詳細資訊 |
-|------|--------|
-| MCU | ESP32 DoIT DevKit v1 (CPU @ 80 MHz) |
-| 燈光 | WS2812B NeoPixel strip, **152 LEDs** |
-| CO2 | Sensirion SCD41 (I2C) |
-| 溫度／濕度 | Bosch BME280 (I2C) |
-| 顯示器 | SSD1306 128×64 OLED (I2C) |
-| 輸入 | 2× 輕觸按鈕 |
+ESP-NOW 固定用 **channel 6**。雷達板的頻道跟著它連的路由器走，所以路由器也要設在 6。
 
-### 腳位對應
+## 接線
 
 | 訊號 | GPIO |
-|--------|------|
-| NeoPixel data | 5 |
-| **Wire0** I2C SDA / SCL (OLED @0x3C, BME280 @0x76) | 19 / 18 |
-| **Wire1** I2C SDA / SCL (SCD41 CO2) | 17 / 16 |
-| 按鈕 1 — 螢幕開／關 | 34 |
-| 按鈕 2 — 檯燈亮度循環切換 | 35 |
-| 狀態 LED（首次感測器讀取後熄滅） | 2 |
+|---|---|
+| NeoPixel 資料線 | 5 |
+| I2C 第 0 組 SDA / SCL：OLED (0x3C)、BME280 (0x76) | 19 / 18 |
+| I2C 第 1 組 SDA / SCL：SCD41 獨享 | 17 / 16 |
+| 按鈕 1：螢幕開關 | 34 |
+| 按鈕 2：切換亮度 | 35 |
+| 板載 LED（讀到第一筆資料後關掉） | 2 |
 
-SCD41 接在**第二組 I2C 匯流排**（`Wire1`），OLED 和 BME280 共用 `Wire0`。
+主控是 ESP32 DoIT DevKit v1，時脈 80 MHz。兩顆按鈕走中斷、250 ms 去彈跳，螢幕每 500 ms 重畫一次。SCD41 超過 60 秒沒有資料，韌體會停掉量測再重新啟動。
 
-## 實作內容
-
-### 檯燈
-
-亮度分 4 段：`0` 關閉、`1` 100 %、`2` 50 %、`3` 15 %，按鈕 2 依序切換。
-顏色固定為暖白光（370 mireds ≈ 2700 K），用 mireds→Kelvin→RGB 換算出來。
-總電流消耗由軟體等比調降 RGB 壓在 **5000 mA** 以內。關燈時程式會記住最後一次非零的檔位，開燈時再還原。
-
-### 感測器
-
-CO2、溫度、濕度都走 I2C 讀取。SCD41 連續 60 秒沒有回資料時，程式會先停止它再重新啟動。CO2 讀數會對應到 5 級空氣品質指標。
-
-### 顯示器
-
-每 500 ms 更新一次，畫面上有時間、CO2 狀態、溫度／濕度、ESP-NOW 連線狀態，以及環形 **128 筆取樣的 CO2 歷史記錄**（~141 s/取樣 ≈ 5 小時）。
-
-### ESP-NOW（頻道 6）
-
-檯燈每 3 秒向 `FF:FF:FF:FF:FF:FF` 廣播一次 `CO2Packet`
-`{ int16 co2, float temp, float hum, uint8 lightOn }`，並從雷達集線器接收 `TimePacket`（Unix UTC → 本地時間，時區寫死為 `CET-1CEST`）和 `LightCommand`（開／關）。
-
-### 按鈕
-
-GPIO 中斷加上 250 ms 防彈跳。
-
-## 配對
-
-檯燈跟**廚房雷達集線器**（另一個儲存庫）透過 ESP-NOW 通訊。兩邊都要在**頻道 6** 才找得到對方（peer discovery）；這個頻道跟著集線器連的路由器走。檯燈的數據和開關就是由這台集線器送進 Apple HomeKit 的。檯燈本身沒有 Wi-Fi/HomeKit 連線，只有 ESP-NOW。
-
-## 建置／燒錄（PlatformIO）
+## 編譯與燒錄
 
 ```bash
 pio run -e esp32doit-devkit-v1 -t upload
 pio device monitor -b 115200
 ```
 
-程式庫（會自動安裝）：Adafruit GFX、Adafruit SSD1306、Adafruit BME280、SparkFun SCD4x、Adafruit NeoPixel。
+Adafruit 和 SparkFun 的函式庫由 PlatformIO 自動下載，`platformio.ini` 把平台鎖在 pioarduino 55.03.37。沒有任何帳號密碼要填。
 
-## 限制與待辦
+寫死的設定：ESP-NOW channel 6、時區 `CET-1CEST`。`lib_deps` 裡還留著 `HomeSpan`，但程式沒有用到。
 
-- `HomeSpan` 列在 `lib_deps` 裡但**沒用到**。HomeKit 是雷達集線器處理的，跟這台裝置無關，之後可以從 `platformio.ini` 移除。
-- 頻道 6 和 `CET-1CEST` 時區都是寫死的。
-- 這個專案沒有任何 Wi-Fi 憑證（只用 ESP-NOW），沒有東西要清掉。
-
-## 授權
-
-MIT License，詳見 [LICENSE](LICENSE)。
+這個 repo 已經封存。採用 MIT License，見 [LICENSE](LICENSE)。
